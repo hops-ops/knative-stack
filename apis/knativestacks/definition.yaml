@@ -67,8 +67,8 @@ spec:
                 description: Optional Istio integration for Knative Serving. Nothing here is on by default.
                 type: object
                 properties:
-                  localGateway:
-                    description: The knative-local-gateway Gateway, which serves cluster-local Knative routes.
+                  clusterLocalGateway:
+                    description: The knative-local-gateway Gateway, which serves cluster-local Knative routes (http://<svc>.<ns>.svc.cluster.local) on every cluster.
                     type: object
                     properties:
                       serviceType:

@@ -9,7 +9,7 @@
 # Istio gives the Gateway a LoadBalancer Service unless told otherwise: a
 # second cloud load balancer on EKS, and on a single-node cluster a Service
 # that never gets an address, which leaves the Gateway Programmed=False.
-# spec.istio.localGateway.serviceType sets the type; unset changes nothing.
+# spec.istio.clusterLocalGateway.serviceType sets the type; unset changes nothing.
 # A parameters ConfigMap is used rather than the
 # networking.istio.io/service-type annotation because a class-wide defaults
 # ConfigMap (gateway.istio.io/defaults-for-class) overrides the annotation,
@@ -23,7 +23,7 @@
 {{- $gwClass := $state.gatewayRef.gatewayClassName }}
 {{- /* infrastructure.parametersRef to a ConfigMap is an Istio extension;
    other implementations would reject the Gateway. */}}
-{{- $serviceType := $state.localGateway.serviceType }}
+{{- $serviceType := $state.clusterLocalGateway.serviceType }}
 {{- $params := and (eq $gwClass "istio") (ne $serviceType "") }}
 
 # First render waits for the serving namespace; after that the resources stay

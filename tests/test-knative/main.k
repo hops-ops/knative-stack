@@ -109,7 +109,7 @@ _items = [
                 spec.clusterName = "my-cluster"
                 spec.istio = {
                     ambient = {enabled = True}
-                    localGateway = {serviceType = "ClusterIP"}
+                    clusterLocalGateway = {serviceType = "ClusterIP"}
                 }
             }
             observedResources = [
@@ -473,7 +473,7 @@ _items = [
                 spec.clusterName = "my-cluster"
                 spec.istio = {
                     ambient = {enabled = True}
-                    localGateway = {serviceType = "ClusterIP"}
+                    clusterLocalGateway = {serviceType = "ClusterIP"}
                 }
             }
             observedResources = [

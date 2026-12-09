@@ -41,7 +41,7 @@
 {{- $istio := $spec.istio | default dict }}
 {{- $ambient := $istio.ambient | default dict }}
 {{- $ambientEnabled := $ambient.enabled | default false }}
-{{- $localGatewayServiceType := ($istio.localGateway | default dict).serviceType | default "" }}
+{{- $localGatewayServiceType := ($istio.clusterLocalGateway | default dict).serviceType | default "" }}
 {{- $ambientMtls := $ambient.mtls | default "STRICT" }}
 
 # Labels
@@ -372,7 +372,7 @@
   "gatewayRef" (dict "name" $gwRefName "namespace" $gwRefNamespace "gatewayClassName" $gwRefClass)
   "autoTls" (dict "enabled" $autoTlsEnabled "namespaceSelector" $autoTlsSelector)
   "ambient" (dict "enabled" $ambientEnabled "mtls" $ambientMtls)
-  "localGateway" (dict "serviceType" $localGatewayServiceType)
+  "clusterLocalGateway" (dict "serviceType" $localGatewayServiceType)
   "helmProviderConfigRef" $helmProviderConfigRef
   "kubernetesProviderConfigRef" $k8sProviderConfigRef
   "nodePool" (dict
