@@ -11,8 +11,9 @@
 # ==============================================================================
 # Knative Serving
 # ==============================================================================
-# Gated on: knative-operator + serving namespace must be ready
-{{- if and $knServing.enabled $obs.knativeOperator.ready $servingNsReady }}
+# First render waits for knative-operator and the serving namespace. Once the
+# Object exists it stays rendered (see 010-state-status).
+{{- if and $knServing.enabled (or $obs.knativeServing.exists (and $obs.knativeOperator.ready $servingNsReady)) }}
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
@@ -41,8 +42,39 @@ spec:
     kind: {{ $k8sPCR.kind }}
 {{- end }}
 
-# PeerAuthentication: dropped. Ambient mode handles mTLS at the node via
-# ztunnel — no PeerAuthentication is needed (it would be ignored anyway).
+# ==============================================================================
+# PeerAuthentication: STRICT for the serving namespace
+# ==============================================================================
+# Ambient encrypts mesh-to-mesh traffic by default but still accepts
+# plaintext. STRICT makes ztunnel refuse it, so the activator and autoscaler
+# are reachable only by mesh identities. Webhook pods and the local Gateway
+# pod are not captured by ztunnel, so this does not apply to them.
+{{- if and $knServing.enabled (or $obs.knativeServingPeerAuth.exists $servingNsReady) $state.ambient.enabled (eq $state.ambient.mtls "STRICT") }}
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: {{ $state.name }}-knative-serving-peer-auth
+  annotations:
+    {{ setResourceNameAnnotation "knative-serving-peer-auth" }}
+  labels: {{ $state.labels | toJson }}
+spec:
+  managementPolicies: {{ $state.managementPolicies | toJson }}
+  forProvider:
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: PeerAuthentication
+      metadata:
+        name: strict
+        namespace: {{ $knServing.namespace }}
+        labels: {{ $state.labels | toJson }}
+      spec:
+        mtls:
+          mode: STRICT
+  providerConfigRef:
+    name: {{ $k8sPCR.name }}
+    kind: {{ $k8sPCR.kind }}
+{{- end }}
 
 # ==============================================================================
 # Usage: delete serving before operator (CRDs must exist for cleanup)

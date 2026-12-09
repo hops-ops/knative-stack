@@ -9,8 +9,15 @@
 # Helper: check readiness of a composed resource by annotation name
 # ==============================================================================
 
+{{- /* "exists" makes a readiness gate one-way: a resource that has been
+   created stays in the desired state while what it waited for is briefly not
+   Ready (a Helm upgrade, an updated Namespace). Leaving a composed resource
+   out of the desired state deletes it; for KnativeServing that uninstalls
+   Knative Serving. */}}
 {{- $checkReady := dict }}
-{{- range $key := list "knative-operator" "namespace-knative-serving" "namespace-knative-eventing" "knative-serving" "knative-serving-peer-auth" "knative-eventing" "nats" "nats-storage-class" }}
+{{- $checkExists := dict }}
+{{- range $key := list "knative-operator" "namespace-knative-serving" "namespace-knative-eventing" "knative-serving" "knative-serving-peer-auth" "knative-local-gateway" "knative-local-gateway-params" "knative-eventing" "nats" "nats-storage-class" }}
+  {{- $checkExists = set $checkExists $key (hasKey $observed $key) }}
   {{- $entry := get $observed $key | default dict }}
   {{- $resource := $entry.resource | default dict }}
   {{- $status := $resource.status | default dict }}
@@ -30,10 +37,12 @@
   "knativeOperator" (dict "ready" (get $checkReady "knative-operator"))
   "namespaceKnativeServing" (dict "ready" (get $checkReady "namespace-knative-serving"))
   "namespaceKnativeEventing" (dict "ready" (get $checkReady "namespace-knative-eventing"))
-  "knativeServing" (dict "ready" (get $checkReady "knative-serving"))
-  "knativeServingPeerAuth" (dict "ready" (get $checkReady "knative-serving-peer-auth"))
-  "knativeEventing" (dict "ready" (get $checkReady "knative-eventing"))
-  "nats" (dict "ready" (get $checkReady "nats"))
+  "knativeServing" (dict "ready" (get $checkReady "knative-serving") "exists" (get $checkExists "knative-serving"))
+  "knativeServingPeerAuth" (dict "ready" (get $checkReady "knative-serving-peer-auth") "exists" (get $checkExists "knative-serving-peer-auth"))
+  "knativeLocalGateway" (dict "exists" (get $checkExists "knative-local-gateway"))
+  "knativeLocalGatewayParams" (dict "exists" (get $checkExists "knative-local-gateway-params"))
+  "knativeEventing" (dict "ready" (get $checkReady "knative-eventing") "exists" (get $checkExists "knative-eventing"))
+  "nats" (dict "ready" (get $checkReady "nats") "exists" (get $checkExists "nats"))
   "natsStorageClass" (dict "ready" (get $checkReady "nats-storage-class"))
 ) }}
 

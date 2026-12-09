@@ -14,8 +14,9 @@
 # ==============================================================================
 # Knative Eventing
 # ==============================================================================
-# Gated on: knative-operator + eventing namespace must be ready
-{{- if and $knEventing.enabled $obs.knativeOperator.ready $eventingNsOk }}
+# First render waits for knative-operator and the eventing namespace. Once the
+# Object exists it stays rendered (see 010-state-status).
+{{- if and $knEventing.enabled (or $obs.knativeEventing.exists (and $obs.knativeOperator.ready $eventingNsOk)) }}
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object

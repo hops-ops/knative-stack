@@ -37,6 +37,14 @@
 {{- end }}
 {{- $autoTlsSelector := $autoTls.namespaceSelector | default (dict "matchLabels" (dict "knative.dev/auto-tls" "true")) }}
 
+# Ambient mesh membership for Knative Serving (hasKey: explicit false must win)
+{{- $ambient := $spec.ambient | default dict }}
+{{- $ambientEnabled := true }}
+{{- if hasKey $ambient "enabled" }}
+  {{- $ambientEnabled = $ambient.enabled }}
+{{- end }}
+{{- $ambientMtls := $ambient.mtls | default "STRICT" }}
+
 # Labels
 {{- $defaultLabels := dict
   "hops.ops.com.ai/managed" "true"
@@ -170,7 +178,13 @@
   {{- $servingConfig = set $servingConfig "domain" (dict $hostedZone "") }}
 {{- end }}
 
+{{- /* net-gateway-api is installed as an additional manifest, and the
+   operator refuses one whose version differs from the Serving version it is
+   installing. Without spec.version the operator installs its newest Serving,
+   so an operator bump alone breaks the install. Both come from this value. */}}
+{{- $servingVersion := ($knServing.spec | default dict).version | default "1.21.0" }}
 {{- $natsKnServingDefaults := dict
+  "version" $servingVersion
   "ingress" (dict
     "istio" (dict "enabled" false)
     "contour" (dict "enabled" false)
@@ -178,7 +192,7 @@
   )
   "config" $servingConfig
   "additionalManifests" (list
-    (dict "URL" "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v1.21.0/release.yaml")
+    (dict "URL" (printf "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v%s/release.yaml" $servingVersion))
   )
 }}
 {{- $servingDeployments := list }}
@@ -206,6 +220,11 @@
   {{- if $nodePoolEnabled }}
     {{- $_ := set $deployment "nodeSelector" $nodePoolNodeSelector }}
     {{- $_ := set $deployment "tolerations" $nodePoolTolerations }}
+  {{- end }}
+  {{- /* The API server calls admission webhooks from outside the mesh, so a
+     captured webhook pod would refuse it under STRICT. Keep them out. */}}
+  {{- if and $ambientEnabled (has $deploymentDefaults.name (list "webhook" "net-gateway-api-webhook" "net-istio-webhook")) }}
+    {{- $_ := set $deployment "labels" (dict "istio.io/dataplane-mode" "none") }}
   {{- end }}
   {{- $servingDeployments = append $servingDeployments $deployment }}
 {{- end }}
@@ -353,6 +372,7 @@
   "certManager" (dict "enabled" $certManagerEnabled "issuerRef" $issuerRef)
   "gatewayRef" (dict "name" $gwRefName "namespace" $gwRefNamespace "gatewayClassName" $gwRefClass)
   "autoTls" (dict "enabled" $autoTlsEnabled "namespaceSelector" $autoTlsSelector)
+  "ambient" (dict "enabled" $ambientEnabled "mtls" $ambientMtls)
   "helmProviderConfigRef" $helmProviderConfigRef
   "kubernetesProviderConfigRef" $k8sProviderConfigRef
   "nodePool" (dict
