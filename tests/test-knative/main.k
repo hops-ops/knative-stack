@@ -107,6 +107,10 @@ _items = [
             xr = hopsv1alpha1.KnativeStack {
                 metadata.name = "test-sticky"
                 spec.clusterName = "my-cluster"
+                spec.istio = {
+                    ambient = {enabled = True}
+                    localGateway = {serviceType = "ClusterIP"}
+                }
             }
             observedResources = [
                 {
@@ -467,6 +471,10 @@ _items = [
             xr = hopsv1alpha1.KnativeStack {
                 metadata.name = "test-observed"
                 spec.clusterName = "my-cluster"
+                spec.istio = {
+                    ambient = {enabled = True}
+                    localGateway = {serviceType = "ClusterIP"}
+                }
             }
             observedResources = [
                 {
@@ -507,7 +515,7 @@ _items = [
                 }
             ]
             assertResources = [
-                # Serving joins the ambient mesh by default; eventing does not
+                # With istio.ambient.enabled Serving joins the mesh; eventing does not
                 {
                     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
                     kind = "Object"

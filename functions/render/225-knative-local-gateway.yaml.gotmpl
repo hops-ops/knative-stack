@@ -6,10 +6,11 @@
 # (<svc>.<ns>, <svc>.<ns>.svc, <svc>.<ns>.svc.cluster.local) to this Gateway
 # and points each Knative Service's placeholder Service at it.
 #
-# The Gateway is in-cluster only. Istio would otherwise give it a
-# LoadBalancer Service: a second cloud load balancer on EKS, and on a
-# single-node cluster a Service that never gets an address, which leaves the
-# Gateway Programmed=False. A parameters ConfigMap is used rather than the
+# Istio gives the Gateway a LoadBalancer Service unless told otherwise: a
+# second cloud load balancer on EKS, and on a single-node cluster a Service
+# that never gets an address, which leaves the Gateway Programmed=False.
+# spec.istio.localGateway.serviceType sets the type; unset changes nothing.
+# A parameters ConfigMap is used rather than the
 # networking.istio.io/service-type annotation because a class-wide defaults
 # ConfigMap (gateway.istio.io/defaults-for-class) overrides the annotation,
 # while the Gateway's own parameters are applied last.
@@ -22,12 +23,13 @@
 {{- $gwClass := $state.gatewayRef.gatewayClassName }}
 {{- /* infrastructure.parametersRef to a ConfigMap is an Istio extension;
    other implementations would reject the Gateway. */}}
-{{- $istioClass := eq $gwClass "istio" }}
+{{- $serviceType := $state.localGateway.serviceType }}
+{{- $params := and (eq $gwClass "istio") (ne $serviceType "") }}
 
 # First render waits for the serving namespace; after that the resources stay
 # rendered (see 010-state-status).
 {{- if $knServing.enabled }}
-{{- if and $istioClass (or $obs.knativeLocalGatewayParams.exists $servingNsReady) }}
+{{- if and $params (or $obs.knativeLocalGatewayParams.exists $servingNsReady) }}
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
@@ -49,7 +51,7 @@ spec:
       data:
         service: |
           spec:
-            type: ClusterIP
+            type: {{ $serviceType }}
   providerConfigRef:
     name: {{ $k8sPCR.name }}
     kind: {{ $k8sPCR.kind }}
@@ -75,7 +77,7 @@ spec:
         labels: {{ $state.labels | toJson }}
       spec:
         gatewayClassName: {{ $gwClass }}
-        {{- if $istioClass }}
+        {{- if $params }}
         infrastructure:
           parametersRef:
             group: ""

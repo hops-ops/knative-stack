@@ -37,12 +37,11 @@
 {{- end }}
 {{- $autoTlsSelector := $autoTls.namespaceSelector | default (dict "matchLabels" (dict "knative.dev/auto-tls" "true")) }}
 
-# Ambient mesh membership for Knative Serving (hasKey: explicit false must win)
-{{- $ambient := ($spec.istio | default dict).ambient | default dict }}
-{{- $ambientEnabled := true }}
-{{- if hasKey $ambient "enabled" }}
-  {{- $ambientEnabled = $ambient.enabled }}
-{{- end }}
+# Istio integration, all opt-in
+{{- $istio := $spec.istio | default dict }}
+{{- $ambient := $istio.ambient | default dict }}
+{{- $ambientEnabled := $ambient.enabled | default false }}
+{{- $localGatewayServiceType := ($istio.localGateway | default dict).serviceType | default "" }}
 {{- $ambientMtls := $ambient.mtls | default "STRICT" }}
 
 # Labels
@@ -373,6 +372,7 @@
   "gatewayRef" (dict "name" $gwRefName "namespace" $gwRefNamespace "gatewayClassName" $gwRefClass)
   "autoTls" (dict "enabled" $autoTlsEnabled "namespaceSelector" $autoTlsSelector)
   "ambient" (dict "enabled" $ambientEnabled "mtls" $ambientMtls)
+  "localGateway" (dict "serviceType" $localGatewayServiceType)
   "helmProviderConfigRef" $helmProviderConfigRef
   "kubernetesProviderConfigRef" $k8sProviderConfigRef
   "nodePool" (dict

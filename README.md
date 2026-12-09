@@ -68,8 +68,8 @@ spec:
 - Knative Serving with Istio ingress, pod affinity/tolerations/topology spread enabled
 - Knative Eventing with NATS JetStream as the default channel
 - Revision garbage collection (max 10 non-active, retain 48h since creation)
-- `knative-serving` enrolled in Istio ambient with STRICT mTLS
-- A cluster-internal `knative-local-gateway` for `*.svc.cluster.local` service URLs
+- A `knative-local-gateway` for cluster-local service URLs
+- Optionally, Istio ambient mTLS for Serving (`istio.ambient.enabled`, off by default)
 
 ### Stage 2: Production with TLS and Custom Domain
 
@@ -151,9 +151,9 @@ spec:
 | `namespace-knative-serving` | Object (Namespace) | Creates the knative-serving namespace with `istio-injection: enabled` |
 | `namespace-knative-eventing` | Object (Namespace) | Creates the knative-eventing namespace with `istio-injection: enabled` |
 | `knative-serving` | Object (KnativeServing) | Deploys Knative Serving via the operator |
-| `knative-serving-peer-auth` | Object (PeerAuthentication) | STRICT mTLS in the knative-serving namespace (when `istio.ambient.mtls: STRICT`) |
+| `knative-serving-peer-auth` | Object (PeerAuthentication) | STRICT mTLS in the knative-serving namespace (when `istio.ambient.enabled` and `mtls: STRICT`) |
 | `knative-local-gateway` | Object (Gateway) | Gateway for cluster-local Knative routes |
-| `knative-local-gateway-params` | Object (ConfigMap) | Makes the local gateway's Service `ClusterIP` (Istio gateway class only) |
+| `knative-local-gateway-params` | Object (ConfigMap) | Sets the local gateway's Service type (when `istio.localGateway.serviceType` is set, Istio gateway class only) |
 | `knative-eventing` | Object (KnativeEventing) | Deploys Knative Eventing via the operator |
 | `nats` | Helm Release | Installs NATS JetStream cluster (3 replicas, 10Gi storage) |
 | `usage-knative-serving` | Usage | Prevents operator deletion before KnativeServing cleanup |
@@ -168,8 +168,9 @@ spec:
 | `certManager.enabled` | bool | `false` | Enable cert-manager TLS integration |
 | `certManager.issuerRef` | string | `letsencrypt-production` | ClusterIssuer reference |
 | `labels` | map | `{}` | Labels merged with defaults on all resources |
-| `istio.ambient.enabled` | bool | `true` | Enroll Knative Serving in Istio ambient |
-| `istio.ambient.mtls` | string | `STRICT` | `STRICT` or `PERMISSIVE` for the knative-serving namespace |
+| `istio.ambient.enabled` | bool | `false` | Enroll Knative Serving in Istio ambient |
+| `istio.ambient.mtls` | string | `STRICT` | `STRICT` or `PERMISSIVE` for the knative-serving namespace, when ambient is enabled |
+| `istio.localGateway.serviceType` | string | | `ClusterIP` or `LoadBalancer` for the local gateway; unset leaves Istio's default (LoadBalancer) |
 | `managementPolicies` | string[] | `["*"]` | Crossplane management policies |
 | `helmProviderConfigRef.name` | string | `<clusterName>` | Helm ProviderConfig name |
 | `helmProviderConfigRef.kind` | string | `ProviderConfig` | ProviderConfig or ClusterProviderConfig |
@@ -197,7 +198,18 @@ spec:
 
 ## Istio ambient and mTLS
 
-With `istio.ambient.enabled: true` (the default) the stack:
+Both settings are opt-in; a stack that sets neither behaves as before.
+
+```yaml
+spec:
+  istio:
+    ambient:
+      enabled: true        # mtls defaults to STRICT
+    localGateway:
+      serviceType: ClusterIP
+```
+
+With `istio.ambient.enabled: true` the stack:
 
 - labels the `knative-serving` namespace `istio.io/dataplane-mode: ambient`, so the activator, autoscaler and controllers talk mTLS through ztunnel;
 - labels the Knative webhook pods `istio.io/dataplane-mode: none`. The API server calls them from outside the mesh, and they already serve TLS;
@@ -235,6 +247,7 @@ Nothing changes in the Knative Service itself. Requests then travel:
 
 Things to know:
 
+- **Set `istio.localGateway.serviceType: ClusterIP` unless you want a load balancer for cluster-local routes.** On a single-node cluster (k3s, OrbStack) the default LoadBalancer never gets an address and cluster-local URLs do not work.
 - **Cluster-local URLs are not authenticated by the mesh.** `http://<svc>.<ns>.svc.cluster.local` goes to the `knative-local-gateway` pods, and Istio never captures gateway pods in ambient. Any pod in the cluster can call a Knative Service through that gateway, mesh member or not. STRICT stops direct calls to the pods and the activator, not calls through the gateway. Callers that need an encrypted hop should use the service's external HTTPS hostname.
 - **Pods see the gateway or the activator as the caller**, never the original client. An `AuthorizationPolicy` on a Knative Service's namespace can restrict callers to those identities, but cannot tell end clients apart. Use request-level authentication (JWT) for that.
 - **Scrapers outside the mesh** (Prometheus, for example) cannot reach `knative-serving` pods under STRICT. Enroll the scraper's namespace or set `istio.ambient.mtls: PERMISSIVE`.
