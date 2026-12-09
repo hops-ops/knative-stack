@@ -151,7 +151,7 @@ spec:
 | `namespace-knative-serving` | Object (Namespace) | Creates the knative-serving namespace with `istio-injection: enabled` |
 | `namespace-knative-eventing` | Object (Namespace) | Creates the knative-eventing namespace with `istio-injection: enabled` |
 | `knative-serving` | Object (KnativeServing) | Deploys Knative Serving via the operator |
-| `knative-serving-peer-auth` | Object (PeerAuthentication) | STRICT mTLS in the knative-serving namespace (when `ambient.mtls: STRICT`) |
+| `knative-serving-peer-auth` | Object (PeerAuthentication) | STRICT mTLS in the knative-serving namespace (when `istio.ambient.mtls: STRICT`) |
 | `knative-local-gateway` | Object (Gateway) | Gateway for cluster-local Knative routes |
 | `knative-local-gateway-params` | Object (ConfigMap) | Makes the local gateway's Service `ClusterIP` (Istio gateway class only) |
 | `knative-eventing` | Object (KnativeEventing) | Deploys Knative Eventing via the operator |
@@ -168,8 +168,8 @@ spec:
 | `certManager.enabled` | bool | `false` | Enable cert-manager TLS integration |
 | `certManager.issuerRef` | string | `letsencrypt-production` | ClusterIssuer reference |
 | `labels` | map | `{}` | Labels merged with defaults on all resources |
-| `ambient.enabled` | bool | `true` | Enroll Knative Serving in Istio ambient |
-| `ambient.mtls` | string | `STRICT` | `STRICT` or `PERMISSIVE` for the knative-serving namespace |
+| `istio.ambient.enabled` | bool | `true` | Enroll Knative Serving in Istio ambient |
+| `istio.ambient.mtls` | string | `STRICT` | `STRICT` or `PERMISSIVE` for the knative-serving namespace |
 | `managementPolicies` | string[] | `["*"]` | Crossplane management policies |
 | `helmProviderConfigRef.name` | string | `<clusterName>` | Helm ProviderConfig name |
 | `helmProviderConfigRef.kind` | string | `ProviderConfig` | ProviderConfig or ClusterProviderConfig |
@@ -197,11 +197,11 @@ spec:
 
 ## Istio ambient and mTLS
 
-With `ambient.enabled: true` (the default) the stack:
+With `istio.ambient.enabled: true` (the default) the stack:
 
 - labels the `knative-serving` namespace `istio.io/dataplane-mode: ambient`, so the activator, autoscaler and controllers talk mTLS through ztunnel;
 - labels the Knative webhook pods `istio.io/dataplane-mode: none`. The API server calls them from outside the mesh, and they already serve TLS;
-- applies a `PeerAuthentication` with mode `STRICT` in `knative-serving` (set `ambient.mtls: PERMISSIVE` to leave it out).
+- applies a `PeerAuthentication` with mode `STRICT` in `knative-serving` (set `istio.ambient.mtls: PERMISSIVE` to leave it out).
 
 The stack does not touch the namespaces your Knative Services live in. To get mTLS for a service, enroll its namespace:
 
@@ -237,7 +237,7 @@ Things to know:
 
 - **Cluster-local URLs are not authenticated by the mesh.** `http://<svc>.<ns>.svc.cluster.local` goes to the `knative-local-gateway` pods, and Istio never captures gateway pods in ambient. Any pod in the cluster can call a Knative Service through that gateway, mesh member or not. STRICT stops direct calls to the pods and the activator, not calls through the gateway. Callers that need an encrypted hop should use the service's external HTTPS hostname.
 - **Pods see the gateway or the activator as the caller**, never the original client. An `AuthorizationPolicy` on a Knative Service's namespace can restrict callers to those identities, but cannot tell end clients apart. Use request-level authentication (JWT) for that.
-- **Scrapers outside the mesh** (Prometheus, for example) cannot reach `knative-serving` pods under STRICT. Enroll the scraper's namespace or set `ambient.mtls: PERMISSIVE`.
+- **Scrapers outside the mesh** (Prometheus, for example) cannot reach `knative-serving` pods under STRICT. Enroll the scraper's namespace or set `istio.ambient.mtls: PERMISSIVE`.
 - **Eventing and NATS are not enrolled.** Only Serving has been verified in ambient.
 - **The CNI plugin must run before containers start.** If Istio's CNI plugin is installed in a directory the container runtime does not read, pods join the mesh a moment after they start, and under STRICT each cold start fails its first request with a 502. On k3s the directory is `/var/lib/rancher/k3s/data/cni`.
 

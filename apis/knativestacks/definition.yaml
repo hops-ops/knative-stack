@@ -63,21 +63,25 @@ spec:
                   issuerRef:
                     description: "ClusterIssuer reference. Defaults to: name: letsencrypt-production, kind: ClusterIssuer."
                     type: string
-              ambient:
-                description: Istio ambient mesh membership for Knative Serving. Knative proxies requests through its own pods (activator) and scrapes revision pods (autoscaler), so those pods must be mesh members for revision traffic to be mutually authenticated. Knative Eventing and NATS namespaces are not enrolled by this stack.
+              istio:
+                description: Istio integration for Knative Serving.
                 type: object
                 properties:
-                  enabled:
-                    description: Enroll the knative-serving namespace in the ambient mesh (istio.io/dataplane-mode=ambient). Admission webhook pods are excluded because the Kubernetes API server, which calls them, is not a mesh member. The label is inert on a cluster without Istio ambient. Defaults to true.
-                    type: boolean
-                    default: true
-                  mtls:
-                    description: PeerAuthentication mode for the knative-serving namespace. STRICT refuses plaintext to the activator and autoscaler, so only mesh members (including the Gateways) reach them; a Prometheus outside the mesh can then no longer scrape them. PERMISSIVE renders no PeerAuthentication and leaves the mesh default in force. Only applies when enabled. Defaults to STRICT.
-                    type: string
-                    enum:
-                    - STRICT
-                    - PERMISSIVE
-                    default: STRICT
+                  ambient:
+                    description: Istio ambient mesh membership for Knative Serving. Knative proxies requests through its own pods (activator) and scrapes revision pods (autoscaler), so those pods must be mesh members for revision traffic to be mutually authenticated. Knative Eventing and NATS namespaces are not enrolled by this stack.
+                    type: object
+                    properties:
+                      enabled:
+                        description: Enroll the knative-serving namespace in the ambient mesh (istio.io/dataplane-mode=ambient). Admission webhook pods are excluded because the Kubernetes API server, which calls them, is not a mesh member. The label is inert on a cluster without Istio ambient. Defaults to true.
+                        type: boolean
+                        default: true
+                      mtls:
+                        description: PeerAuthentication mode for the knative-serving namespace. STRICT refuses plaintext to the activator and autoscaler, so only mesh members (including the Gateways) reach them; a Prometheus outside the mesh can then no longer scrape them. PERMISSIVE renders no PeerAuthentication and leaves the mesh default in force. Only applies when enabled. Defaults to STRICT.
+                        type: string
+                        enum:
+                        - STRICT
+                        - PERMISSIVE
+                        default: STRICT
               managementPolicies:
                 description: Management policies for all composed resources. Defaults to ["*"].
                 type: array

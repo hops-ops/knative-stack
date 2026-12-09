@@ -38,7 +38,7 @@
 {{- $autoTlsSelector := $autoTls.namespaceSelector | default (dict "matchLabels" (dict "knative.dev/auto-tls" "true")) }}
 
 # Ambient mesh membership for Knative Serving (hasKey: explicit false must win)
-{{- $ambient := $spec.ambient | default dict }}
+{{- $ambient := ($spec.istio | default dict).ambient | default dict }}
 {{- $ambientEnabled := true }}
 {{- if hasKey $ambient "enabled" }}
   {{- $ambientEnabled = $ambient.enabled }}
