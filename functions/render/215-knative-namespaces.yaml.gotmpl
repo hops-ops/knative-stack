@@ -8,6 +8,13 @@
 {{- $knEventing := $state.knativeEventing }}
 {{- $servingNs := $knServing.namespace }}
 {{- $eventingNs := $knEventing.namespace }}
+{{- /* The activator proxies revision traffic and the autoscaler scrapes
+   revision pods. Outside the mesh both hops are plaintext and are refused by
+   a STRICT revision namespace, so Serving joins the ambient mesh. */}}
+{{- $servingNsLabels := deepCopy $state.labels }}
+{{- if $state.ambient.enabled }}
+  {{- $_ := set $servingNsLabels "istio.io/dataplane-mode" "ambient" }}
+{{- end }}
 
 # ==============================================================================
 # Namespace: knative-serving
@@ -29,10 +36,7 @@ spec:
       kind: Namespace
       metadata:
         name: {{ $servingNs }}
-        # Knative system namespaces stay OUT of the ambient mesh — control-plane
-        # components (controller, autoscaler, activator, webhook) shouldn't be
-        # subject to mesh interception. Just emit the standard labels.
-        labels: {{ $state.labels | toJson }}
+        labels: {{ $servingNsLabels | toJson }}
   providerConfigRef:
     name: {{ $k8sPCR.name }}
     kind: {{ $k8sPCR.kind }}
@@ -58,9 +62,9 @@ spec:
       kind: Namespace
       metadata:
         name: {{ $eventingNs }}
-        # Knative system namespaces stay OUT of the ambient mesh — control-plane
-        # components (controller, autoscaler, activator, webhook) shouldn't be
-        # subject to mesh interception. Just emit the standard labels.
+        # Eventing is not enrolled in the ambient mesh by this stack: event
+        # sources outside the mesh must still reach the broker. Deliveries to
+        # Knative Services enter the mesh at the local Gateway.
         labels: {{ $state.labels | toJson }}
   providerConfigRef:
     name: {{ $k8sPCR.name }}
