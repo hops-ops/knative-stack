@@ -63,6 +63,35 @@ spec:
                   issuerRef:
                     description: "ClusterIssuer reference. Defaults to: name: letsencrypt-production, kind: ClusterIssuer."
                     type: string
+              istio:
+                description: Optional Istio integration for Knative Serving. Nothing here is on by default.
+                type: object
+                properties:
+                  clusterLocalGateway:
+                    description: The knative-local-gateway Gateway, which serves cluster-local Knative routes (http://<svc>.<ns>.svc.cluster.local) on every cluster.
+                    type: object
+                    properties:
+                      serviceType:
+                        description: Service type for the local gateway when the gateway class is istio. Unset leaves the choice to Istio, which creates a LoadBalancer (a second cloud load balancer on EKS, and a Gateway that never becomes Programmed on a single-node cluster whose port 80 is taken). ClusterIP keeps the gateway in-cluster.
+                        type: string
+                        enum:
+                        - ClusterIP
+                        - LoadBalancer
+                  ambient:
+                    description: Istio ambient mesh membership for Knative Serving. Knative proxies requests through its own pods (activator) and scrapes revision pods (autoscaler), so those pods must be mesh members for revision traffic to be mutually authenticated. Knative Eventing and NATS namespaces are not enrolled by this stack.
+                    type: object
+                    properties:
+                      enabled:
+                        description: Enroll the knative-serving namespace in the ambient mesh (istio.io/dataplane-mode=ambient). Admission webhook pods are excluded because the Kubernetes API server, which calls them, is not a mesh member. Requires Istio ambient on the cluster. Defaults to false.
+                        type: boolean
+                        default: false
+                      mtls:
+                        description: PeerAuthentication mode for the knative-serving namespace. STRICT refuses plaintext to the activator and autoscaler, so only mesh members (including the Gateways) reach them; a Prometheus outside the mesh can then no longer scrape them. PERMISSIVE renders no PeerAuthentication and leaves the mesh default in force. Only applies when ambient is enabled. Defaults to STRICT.
+                        type: string
+                        enum:
+                        - STRICT
+                        - PERMISSIVE
+                        default: STRICT
               managementPolicies:
                 description: Management policies for all composed resources. Defaults to ["*"].
                 type: array
