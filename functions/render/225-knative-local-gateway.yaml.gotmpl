@@ -1,12 +1,19 @@
 # code: language=yaml
 #
-# Local Gateway resource for Knative cluster-local routes.
+# Local Gateway for Knative cluster-local routes.
 #
-# net-gateway-api routes cluster-local Knative services (svc.cluster.local
-# hostnames) through a separate Gateway from the public-facing one. This
-# Gateway lives in the knative-serving namespace and uses the same
-# gatewayClassName (default: istio) so Istio's ambient Gateway controller
-# materializes a Service for it.
+# net-gateway-api attaches the HTTPRoutes of cluster-local hosts
+# (<svc>.<ns>, <svc>.<ns>.svc, <svc>.<ns>.svc.cluster.local) to this Gateway
+# and points each Knative Service's placeholder Service at it.
+#
+# Istio gives the Gateway a LoadBalancer Service unless told otherwise: a
+# second cloud load balancer on EKS, and on a single-node cluster a Service
+# that never gets an address, which leaves the Gateway Programmed=False.
+# spec.istio.clusterLocalGateway.serviceType sets the type; unset changes nothing.
+# A parameters ConfigMap is used rather than the
+# networking.istio.io/service-type annotation because a class-wide defaults
+# ConfigMap (gateway.istio.io/defaults-for-class) overrides the annotation,
+# while the Gateway's own parameters are applied last.
 #
 
 {{- $k8sPCR := $state.kubernetesProviderConfigRef }}
@@ -14,9 +21,42 @@
 {{- $obs := $state.observed }}
 {{- $servingNsReady := $obs.namespaceKnativeServing.ready }}
 {{- $gwClass := $state.gatewayRef.gatewayClassName }}
+{{- /* infrastructure.parametersRef to a ConfigMap is an Istio extension;
+   other implementations would reject the Gateway. */}}
+{{- $serviceType := $state.clusterLocalGateway.serviceType }}
+{{- $params := and (eq $gwClass "istio") (ne $serviceType "") }}
 
-# Gated on serving namespace readiness so the Gateway has somewhere to live.
-{{- if and $knServing.enabled $servingNsReady }}
+# First render waits for the serving namespace; after that the resources stay
+# rendered (see 010-state-status).
+{{- if $knServing.enabled }}
+{{- if and $params (or $obs.knativeLocalGatewayParams.exists $servingNsReady) }}
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: {{ $state.name }}-knative-local-gateway-params
+  annotations:
+    {{ setResourceNameAnnotation "knative-local-gateway-params" }}
+  labels: {{ $state.labels | toJson }}
+spec:
+  managementPolicies: {{ $state.managementPolicies | toJson }}
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: knative-local-gateway
+        namespace: {{ $knServing.namespace }}
+        labels: {{ $state.labels | toJson }}
+      data:
+        service: |
+          spec:
+            type: {{ $serviceType }}
+  providerConfigRef:
+    name: {{ $k8sPCR.name }}
+    kind: {{ $k8sPCR.kind }}
+{{- end }}
+{{- if or $obs.knativeLocalGateway.exists $servingNsReady }}
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
@@ -37,11 +77,18 @@ spec:
         labels: {{ $state.labels | toJson }}
       spec:
         gatewayClassName: {{ $gwClass }}
+        {{- if $params }}
+        infrastructure:
+          parametersRef:
+            group: ""
+            kind: ConfigMap
+            name: knative-local-gateway
+        {{- end }}
         listeners:
+        # No hostname: Knative routes the short hosts <svc>.<ns> and
+        # <svc>.<ns>.svc as well as the fully qualified one, and a
+        # "*.svc.cluster.local" listener answers 404 for the short ones.
         - name: http
-          # Wildcard hostname covers cluster-local Knative routes
-          # (e.g. <svc>.<ns>.svc.cluster.local).
-          hostname: "*.svc.cluster.local"
           port: 80
           protocol: HTTP
           allowedRoutes:
@@ -50,4 +97,5 @@ spec:
   providerConfigRef:
     name: {{ $k8sPCR.name }}
     kind: {{ $k8sPCR.kind }}
+{{- end }}
 {{- end }}

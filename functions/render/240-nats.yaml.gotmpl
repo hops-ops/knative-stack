@@ -6,10 +6,11 @@
 {{- $nats := $state.nats }}
 {{- $obs := $state.observed }}
 
-# Gate on the composed StorageClass being ready (when enabled) so PVCs don't
-# sit Pending while NATS rolls out.
+# The first install waits for the composed StorageClass (when enabled) so
+# PVCs don't sit Pending while NATS rolls out. An existing Release stays
+# rendered (see 010-state-status).
 {{- $natsGate := $nats.enabled }}
-{{- if and $nats.enabled $nats.storageClass.enabled (not $obs.natsStorageClass.ready) }}
+{{- if and $nats.enabled $nats.storageClass.enabled (not $obs.natsStorageClass.ready) (not $obs.nats.exists) }}
   {{- $natsGate = false }}
 {{- end }}
 

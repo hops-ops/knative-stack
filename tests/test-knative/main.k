@@ -92,6 +92,152 @@ _items = [
     }
 
     # =========================================================================
+    # Existing resources stay rendered while what they first waited for is
+    # not Ready. Here the operator Release is mid-upgrade and the serving
+    # namespace was just updated: dropping KnativeServing from the desired
+    # state would delete it and uninstall Knative Serving.
+    # =========================================================================
+    metav1alpha1.CompositionTest {
+        metadata.name = "existing-resources-survive-unready-dependencies"
+        spec = {
+            compositionPath = _compositionPath
+            xrdPath = _xrdPath
+            timeoutSeconds = 60
+            validate = False
+            xr = hopsv1alpha1.KnativeStack {
+                metadata.name = "test-sticky"
+                spec.clusterName = "my-cluster"
+                spec.istio = {
+                    ambient = {enabled = True}
+                    clusterLocalGateway = {serviceType = "ClusterIP"}
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "helm.m.crossplane.io/v1beta1"
+                    kind = "Release"
+                    metadata = {
+                        name = "test-sticky-knative-operator"
+                        annotations = {"crossplane.io/composition-resource-name" = "knative-operator"}
+                    }
+                    status.conditions = [
+                        {type = "Ready", status = "False"}
+                        {type = "Synced", status = "True"}
+                    ]
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "test-sticky-knative-serving-namespace"
+                        annotations = {"crossplane.io/composition-resource-name" = "namespace-knative-serving"}
+                    }
+                    status.conditions = [
+                        {type = "Ready", status = "False"}
+                        {type = "Synced", status = "True"}
+                    ]
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "test-sticky-knative-eventing-namespace"
+                        annotations = {"crossplane.io/composition-resource-name" = "namespace-knative-eventing"}
+                    }
+                    status.conditions = [
+                        {type = "Ready", status = "False"}
+                        {type = "Synced", status = "True"}
+                    ]
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "test-sticky-knative-nats-sc"
+                        annotations = {"crossplane.io/composition-resource-name" = "nats-storage-class"}
+                    }
+                    status.conditions = [
+                        {type = "Ready", status = "False"}
+                        {type = "Synced", status = "True"}
+                    ]
+                }
+            ] + [
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "test-sticky-" + _r.name
+                        annotations = {"crossplane.io/composition-resource-name" = _r.key}
+                    }
+                    status.conditions = [
+                        {type = "Ready", status = "True"}
+                        {type = "Synced", status = "True"}
+                    ]
+                }
+                for _r in [
+                    {name = "knative-serving", key = "knative-serving"}
+                    {name = "knative-serving-peer-auth", key = "knative-serving-peer-auth"}
+                    {name = "knative-local-gateway", key = "knative-local-gateway"}
+                    {name = "knative-local-gateway-params", key = "knative-local-gateway-params"}
+                    {name = "knative-eventing", key = "knative-eventing"}
+                ]
+            ] + [
+                {
+                    apiVersion = "helm.m.crossplane.io/v1beta1"
+                    kind = "Release"
+                    metadata = {
+                        name = "test-sticky-nats"
+                        annotations = {"crossplane.io/composition-resource-name" = "nats"}
+                    }
+                    status.conditions = [
+                        {type = "Ready", status = "True"}
+                        {type = "Synced", status = "True"}
+                    ]
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-sticky-knative-serving"
+                    # One Serving version for the operator CR and net-gateway-api
+                    spec.forProvider.manifest.spec = {
+                        version = "1.21.0"
+                        additionalManifests = [
+                            {URL = "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v1.21.0/release.yaml"}
+                        ]
+                    }
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-sticky-knative-serving-peer-auth"
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-sticky-knative-local-gateway"
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-sticky-knative-local-gateway-params"
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-sticky-knative-eventing"
+                }
+                {
+                    apiVersion = "helm.m.crossplane.io/v1beta1"
+                    kind = "Release"
+                    metadata.name = "test-sticky-nats"
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
     # Test 2: Serving disabled - no serving namespace
     # =========================================================================
     metav1alpha1.CompositionTest {
@@ -325,6 +471,10 @@ _items = [
             xr = hopsv1alpha1.KnativeStack {
                 metadata.name = "test-observed"
                 spec.clusterName = "my-cluster"
+                spec.istio = {
+                    ambient = {enabled = True}
+                    clusterLocalGateway = {serviceType = "ClusterIP"}
+                }
             }
             observedResources = [
                 {
@@ -365,7 +515,17 @@ _items = [
                 }
             ]
             assertResources = [
-                # Serving Object renders when operator + namespace ready
+                # With istio.ambient.enabled Serving joins the mesh; eventing does not
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-observed-knative-serving-namespace"
+                    spec.forProvider.manifest.metadata.labels = {
+                        "istio.io/dataplane-mode" = "ambient"
+                    }
+                }
+                # Serving Object renders when operator + namespace ready.
+                # Webhook pods stay out of the mesh (the API server calls them).
                 {
                     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
                     kind = "Object"
@@ -390,6 +550,7 @@ _items = [
                         {
                             name = "webhook"
                             resources = [{container = "webhook", requests = {cpu = "15m", memory = "100Mi"}, limits = {memory = "256Mi"}}]
+                            labels = {"istio.io/dataplane-mode" = "none"}
                         }
                         {
                             name = "net-gateway-api-controller"
@@ -398,6 +559,7 @@ _items = [
                         {
                             name = "net-gateway-api-webhook"
                             resources = [{container = "webhook", requests = {cpu = "15m", memory = "100Mi"}, limits = {memory = "256Mi"}}]
+                            labels = {"istio.io/dataplane-mode" = "none"}
                         }
                         {
                             name = "net-istio-controller"
@@ -406,10 +568,69 @@ _items = [
                         {
                             name = "net-istio-webhook"
                             resources = [{container = "webhook", requests = {cpu = "15m", memory = "100Mi"}, limits = {memory = "256Mi"}}]
+                            labels = {"istio.io/dataplane-mode" = "none"}
                         }
                     ]
                 }
-                # PeerAuthentication: dropped (ambient-mode rebuild — mTLS lives in ztunnel)
+                # STRICT mTLS for the serving namespace
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-observed-knative-serving-peer-auth"
+                    spec.forProvider.manifest = {
+                        apiVersion = "security.istio.io/v1"
+                        kind = "PeerAuthentication"
+                        metadata = {
+                            name = "strict"
+                            namespace = "knative-serving"
+                        }
+                        spec.mtls.mode = "STRICT"
+                    }
+                }
+                # Local Gateway is in-cluster only: ClusterIP via its own parameters
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-observed-knative-local-gateway-params"
+                    spec.forProvider.manifest = {
+                        apiVersion = "v1"
+                        kind = "ConfigMap"
+                        metadata = {
+                            name = "knative-local-gateway"
+                            namespace = "knative-serving"
+                        }
+                        data.service = "spec:\n  type: ClusterIP\n"
+                    }
+                }
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata.name = "test-observed-knative-local-gateway"
+                    spec.forProvider.manifest = {
+                        apiVersion = "gateway.networking.k8s.io/v1"
+                        kind = "Gateway"
+                        metadata = {
+                            name = "knative-local-gateway"
+                            namespace = "knative-serving"
+                        }
+                        spec = {
+                            gatewayClassName = "istio"
+                            infrastructure.parametersRef = {
+                                group = ""
+                                kind = "ConfigMap"
+                                name = "knative-local-gateway"
+                            }
+                            listeners = [
+                                {
+                                    name = "http"
+                                    port = 80
+                                    protocol = "HTTP"
+                                    allowedRoutes.namespaces.from = "All"
+                                }
+                            ]
+                        }
+                    }
+                }
                 # Eventing Object renders when operator + namespace ready
                 {
                     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"

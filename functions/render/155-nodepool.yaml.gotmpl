@@ -63,7 +63,7 @@ spec:
       name: {{ $state.name }}-{{ $state.knativeOperator.name }}
 
 {{- $natsNodePoolUsageEnabled := $state.nats.enabled }}
-{{- if and $state.nats.enabled $state.nats.storageClass.enabled (not $state.observed.natsStorageClass.ready) }}
+{{- if and $state.nats.enabled $state.nats.storageClass.enabled (not $state.observed.natsStorageClass.ready) (not $state.observed.nats.exists) }}
   {{- $natsNodePoolUsageEnabled = false }}
 {{- end }}
 {{- if $natsNodePoolUsageEnabled }}
