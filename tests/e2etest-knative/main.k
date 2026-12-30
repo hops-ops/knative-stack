@@ -65,7 +65,7 @@ _items = [
                         name = "istio-stack"
                     }
                     spec = {
-                        package = "ghcr.io/hops-ops/istio-stack:v1.4.3"
+                        package = "ghcr.io/hops-ops/istio-stack:v1.5.0"
                     }
                 }
             ]
