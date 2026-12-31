@@ -177,11 +177,18 @@
   {{- $servingConfig = set $servingConfig "domain" (dict $hostedZone "") }}
 {{- end }}
 
-{{- /* net-gateway-api is installed as an additional manifest, and the
-   operator refuses one whose version differs from the Serving version it is
-   installing. Without spec.version the operator installs its newest Serving,
-   so an operator bump alone breaks the install. Both come from this value. */}}
-{{- $servingVersion := ($knServing.spec | default dict).version | default "1.21.0" }}
+{{- /* The operator validates the major.minor of additional manifests against
+   Serving, so independently released patches can be used together. Keep the
+   prior matching-version behavior for explicit older Serving pins. */}}
+# renovate: datasource=github-releases depName=knative/serving
+{{- $defaultServingVersion := "1.24.2" }}
+# renovate: datasource=github-releases depName=knative-extensions/net-gateway-api
+{{- $defaultGatewayVersion := "1.24.1" }}
+{{- $servingVersion := ($knServing.spec | default dict).version | default $defaultServingVersion }}
+{{- $gatewayVersion := $servingVersion }}
+{{- if eq $servingVersion $defaultServingVersion }}
+  {{- $gatewayVersion = $defaultGatewayVersion }}
+{{- end }}
 {{- $natsKnServingDefaults := dict
   "version" $servingVersion
   "ingress" (dict
@@ -191,7 +198,7 @@
   )
   "config" $servingConfig
   "additionalManifests" (list
-    (dict "URL" (printf "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v%s/release.yaml" $servingVersion))
+    (dict "URL" (printf "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v%s/release.yaml" $gatewayVersion))
   )
 }}
 {{- $servingDeployments := list }}

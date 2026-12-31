@@ -5,6 +5,11 @@ import models.k8s.apimachinery.pkg.apis.meta.v1 as metav1
 _compositionPath = "apis/knativestacks/composition.yaml"
 _xrdPath = "apis/knativestacks/definition.yaml"
 
+# renovate: datasource=github-releases depName=knative/serving
+_default_serving_version = "1.24.2"
+# renovate: datasource=github-releases depName=knative-extensions/net-gateway-api
+_default_gateway_version = "1.24.1"
+
 _items = [
     # =========================================================================
     # Test 1: Minimal config renders operator, NATS, and namespaces
@@ -200,11 +205,11 @@ _items = [
                     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
                     kind = "Object"
                     metadata.name = "test-sticky-knative-serving"
-                    # One Serving version for the operator CR and net-gateway-api
+                    # Stack defaults may use different patches in the same minor.
                     spec.forProvider.manifest.spec = {
-                        version = "1.21.0"
+                        version = _default_serving_version
                         additionalManifests = [
-                            {URL = "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v1.21.0/release.yaml"}
+                            {URL = "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v" + _default_gateway_version + "/release.yaml"}
                         ]
                     }
                 }
@@ -471,6 +476,12 @@ _items = [
             xr = hopsv1alpha1.KnativeStack {
                 metadata.name = "test-observed"
                 spec.clusterName = "my-cluster"
+                spec.knativeServing.spec = {
+                    version = "1.23.2"
+                    additionalManifests = [
+                        {URL = "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v1.23.1/release.yaml"}
+                    ]
+                }
                 spec.istio = {
                     ambient = {enabled = True}
                     clusterLocalGateway = {serviceType = "ClusterIP"}
@@ -530,6 +541,10 @@ _items = [
                     apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
                     kind = "Object"
                     metadata.name = "test-observed-knative-serving"
+                    spec.forProvider.manifest.spec.version = "1.23.2"
+                    spec.forProvider.manifest.spec.additionalManifests = [
+                        {URL = "https://github.com/knative-extensions/net-gateway-api/releases/download/knative-v1.23.1/release.yaml"}
+                    ]
                     spec.forProvider.manifest.spec.deployments = [
                         {
                             name = "activator"

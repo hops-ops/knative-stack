@@ -73,6 +73,20 @@
         "knative-operator"
       ],
       "extractVersion": "^v(?<version>.+)$"
+    },
+    {
+      "description": "Extract Knative release tags and group compatible default versions",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["knative/serving", "knative-extensions/net-gateway-api"],
+      "extractVersion": "^knative-v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "groupName": "Knative Serving and net-gateway-api"
+    },
+    {
+      "description": "Review coordinated Knative minor and major upgrades",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["knative/serving", "knative-extensions/net-gateway-api"],
+      "matchUpdateTypes": ["minor", "major"],
+      "automerge": false
     }
   ],
   "customManagers": [

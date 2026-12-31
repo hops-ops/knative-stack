@@ -254,7 +254,7 @@ Things to know:
 - **Eventing and NATS are not enrolled.** Only Serving has been verified in ambient.
 - **The CNI plugin must run before containers start.** If Istio's CNI plugin is installed in a directory the container runtime does not read, pods join the mesh a moment after they start, and under STRICT each cold start fails its first request with a 502. On k3s the directory is `/var/lib/rancher/k3s/data/cni`.
 
-The Knative Serving version and the net-gateway-api manifest are pinned together (`knativeServing.spec.version`, default `1.21.0`); the operator rejects the install when they differ.
+The stack defaults select the latest compatible Knative Serving and net-gateway-api patches. The operator requires their major and minor versions to match; their patch versions can differ. To upgrade an existing installation across multiple minor versions, explicitly set `knativeServing.spec.version` to each intermediate minor in turn. An older explicit Serving version selects the matching net-gateway-api version by default. When an intermediate release has different Serving and net-gateway-api patch versions, supply `knativeServing.spec.additionalManifests` with the corresponding net-gateway-api release URL. Remove both overrides after reaching the default versions.
 
 ## Serving Defaults
 
